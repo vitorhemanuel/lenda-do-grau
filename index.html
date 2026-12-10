@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Projeto Grau: Mundo Livre — Protótipo</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111;font-family:system-ui,Arial;color:white;touch-action:none}
+  #game{display:block;width:100%;height:100%}
+  #hud{position:fixed;inset:0;pointer-events:none}
+  #title{position:absolute;top:10px;left:10px;padding:8px 12px;border-radius:12px;background:#101820bb;font-weight:800}
+  #hint{position:absolute;top:55px;left:10px;padding:6px 10px;border-radius:10px;background:#101820aa;font-size:12px}
+  #speed{position:absolute;right:12px;top:12px;background:#101820cc;border-radius:12px;padding:9px 12px;font-weight:700}
+  #controls{position:absolute;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 14px;gap:10px}
+  .cluster{display:flex;gap:9px;align-items:end}
+  button{pointer-events:auto;border:1px solid #ffffff55;background:#162534dd;color:white;border-radius:18px;min-width:60px;height:60px;font-size:13px;font-weight:800;box-shadow:0 4px 12px #0006;touch-action:none}
+  button.big{min-width:76px;height:76px;background:#176b48e8}
+  button:active{background:#e18b22}
+  #enter{position:absolute;left:50%;transform:translateX(-50%);bottom:112px;height:46px;min-width:140px;border-radius:14px;background:#8a4bc9}\n  #garage{position:absolute;right:14px;bottom:112px;height:46px;min-width:104px;border-radius:14px;background:#a45d22}
+  #notice{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 16px;background:#101820dd;border-radius:12px;text-align:center;max-width:85%;font-size:14px}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="title">🏍️ PROJETO GRAU: MUNDO LIVRE</div>
+  <div id="hint">Protótipo 3D • Explore a cidade e teste a moto</div>
+  <div id="speed">0 km/h</div>
+  <button id="enter">PEGAR / DESCER DA MOTO</button>\n  <button id="garage">GARAGEM</button>
+  <div id="controls">
+    <div class="cluster">
+      <button id="left">◀<br>VIRAR</button>
+      <button id="right">▶<br>VIRAR</button>
+    </div>
+    <div class="cluster">
+      <button id="brake">FREIO</button>
+      <button id="gas" class="big">ACELERAR</button>
+      <button id="wheelie">EMPINAR</button>
+    </div>
+  </div>
+  <div id="notice">Carregando a cidade 3D…</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(() => {
+ const notice=document.getElementById('notice');
+ if(!window.THREE){notice.textContent='Não foi possível carregar o motor 3D. Verifique a internet e atualize a página.';return;}
+ const scene=new THREE.Scene(); scene.background=new THREE.Color(0x91c7e8); scene.fog=new THREE.Fog(0x91c7e8,65,230);
+ const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,500);
+ const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('game'),antialias:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true;
+ scene.add(new THREE.HemisphereLight(0xffffff,0x657080,2));
+ const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-35,70,30);sun.castShadow=true;scene.add(sun);
+ const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.82});
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),mat(0x57934e));ground.rotation.x=-Math.PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
+ // Road grid
+ const roadMat=mat(0x34383e), lineMat=mat(0xf4df83);
+ function road(x,z,w,d){let m=new THREE.Mesh(new THREE.BoxGeometry(w,.08,d),roadMat);m.position.set(x,0,z);m.receiveShadow=true;scene.add(m);
+   if(w>d){for(let xx=x-w/2+4;xx<x+w/2-2;xx+=8){let l=new THREE.Mesh(new THREE.BoxGeometry(3,.09,.16),lineMat);l.position.set(xx,.06,z);scene.add(l)}}
+   else{for(let zz=z-d/2+4;zz<z+d/2-2;zz+=8){let l=new THREE.Mesh(new THREE.BoxGeometry(.16,.09,3),lineMat);l.position.set(x,.06,zz);scene.add(l)}}
+ }
+ for(let i=-3;i<=3;i++){road(0,i*42,500,10);road(i*42,0,10,500)}
+ // Buildings and simple shop fronts
+ const colors=[0xd7b58a,0xc7d2dc,0xd9a5a0,0xc5c08e,0xa9c8bc,0xb5a8d2];
+ for(let x=-210;x<=210;x+=42) for(let z=-210;z<=210;z+=42){
+   if(Math.abs(x)<25||Math.abs(z)<25)continue;
+   const h=9+Math.random()*23,w=17+Math.random()*8,d=16+Math.random()*8;
+   const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(colors[Math.floor(Math.random()*colors.length)]));
+   b.position.set(x+(Math.random()-.5)*8,h/2,z+(Math.random()-.5)*8);b.castShadow=true;b.receiveShadow=true;scene.add(b);
+   const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.4,.5,d+.4),mat(0x55565c));roof.position.set(b.position.x,h+.15,b.position.z);scene.add(roof);
+   const winmat=new THREE.MeshStandardMaterial({color:0x75b6d4,metalness:.15,roughness:.3});
+   for(let side=-1;side<=1;side+=2){let win=new THREE.Mesh(new THREE.BoxGeometry(3,2,.12),winmat);win.position.set(b.position.x+side*4,3,b.position.z+d/2+.07);scene.add(win)}
+ }
+ // Motorcycle built from simple shapes, local forward is -Z
+ const bike=new THREE.Group();scene.add(bike);
+ const black=mat(0x17191d), red=mat(0xd52c25), metal=mat(0x9ca6ad), tire=mat(0x090a0c);
+ function box(parent,w,h,d,m,x,y,z){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
+ function cylinder(parent,r1,r2,len,m,x,y,z,rx=0){let o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,len,16),m);o.position.set(x,y,z);o.rotation.x=rx;o.castShadow=true;parent.add(o);return o}
+ // wheels oriented across X axis
+ const wheels=[];
+ for(const z of [-1.05,1.05]){let wh=new THREE.Mesh(new THREE.TorusGeometry(.42,.13,10,24),tire);wh.rotation.y=Math.PI/2;wh.position.set(0,.48,z);bike.add(wh);wheels.push(wh);
+  let hub=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.18,16),metal);hub.rotation.z=Math.PI/2;hub.position.set(0,.48,z);bike.add(hub)}
+ box(bike,.42,.22,.95,red,0,.95,0);box(bike,.34,.18,.55,black,0,1.15,-.05);
+ box(bike,.48,.12,.5,black,0,1.34,.42); // seat
+ cylinder(bike,.09,.09,.8,metal,0,1.25,-.85,Math.PI/2);
+ box(bike,.72,.08,.08,metal,0,1.55,-.95);
+ box(bike,.12,.12,.48,red,0,.75,.95);
+ // rider
+ const rider=new THREE.Group();bike.add(rider);
+ // Motos estacionadas para dar vida à praça da cidade
+ const parkedBikes=[];
+ for(let i=0;i<3;i++){
+   const parked=bike.clone(true);
+   parked.position.set(5+i*2.4,0,-5);
+   parked.rotation.y=Math.PI+(i*.18);
+   parked.scale.setScalar(.88);
+   scene.add(parked);parkedBikes.push(parked);
+ }
+
+ box(rider,.38,.62,.25,mat(0x202d47),0,1.8,.08);
+ let head=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),mat(0x9b694b));head.position.set(0,2.25,.02);rider.add(head);
+ let helmet=new THREE.Mesh(new THREE.SphereGeometry(.205,16,12),mat(0xe8e8e8));helmet.position.set(0,2.34,.02);rider.add(helmet);
+ bike.position.set(0,0,0);
+ // Player on foot
+ const person=new THREE.Group();scene.add(person);person.position.set(3,0,3);
+ box(person,.45,.85,.3,mat(0x2655a5),0,1,0);
+ let ph=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),mat(0x9b694b));ph.position.y=1.58;person.add(ph);
+ const keys={};let riding=true,speed=0,steer=0,wheelie=false;
+ const bind=(id,key)=>{const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;el.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,e=>{keys[key]=false}))};
+ bind('gas','gas');bind('brake','brake');bind('left','left');bind('right','right');bind('wheelie','wheelie');
+ document.getElementById('enter').addEventListener('click',()=>{riding=!riding;if(!riding){person.position.set(bike.position.x+2,0,bike.position.z+1);person.visible=true;}else{person.visible=false;bike.position.x=person.position.x-2;bike.position.z=person.position.z-1;}notice.style.display='block';notice.textContent=riding?'Você montou na moto! Use acelerar, virar e empinar.':'Você desceu da moto. Toque novamente para montar.';setTimeout(()=>notice.style.display='none',2600)});
+ const paintColors=[0xd52c25,0x1769aa,0x16a05a,0xe4bd25,0x7e42b8,0xf0f0f0];
+ let paintIndex=0;
+ document.getElementById('garage').addEventListener('click',()=>{
+   paintIndex=(paintIndex+1)%paintColors.length;
+   red.color.setHex(paintColors[paintIndex]);
+   notice.style.display='block';
+   notice.textContent='Garagem: pintura da sua moto alterada!';
+   setTimeout(()=>notice.style.display='none',2200);
+ });
+ person.visible=false;
+ camera.position.set(0,5,8);
+ const clock=new THREE.Clock();
+ function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);
+  if(riding){
+   if(keys.gas)speed=Math.min(speed+22*dt,34);else speed*=Math.pow(.985,dt*60);
+   if(keys.brake)speed=Math.max(0,speed-38*dt);
+   if(keys.left)steer=1;else if(keys.right)steer=-1;else steer*=.86;
+   bike.rotation.y+=steer*dt*Math.min(Math.abs(speed)/8,1.7);
+   const forward=new THREE.Vector3(Math.sin(bike.rotation.y),0,Math.cos(bike.rotation.y));
+   bike.position.addScaledVector(forward,-speed*dt);
+   bike.position.x=THREE.MathUtils.clamp(bike.position.x,-235,235);bike.position.z=THREE.MathUtils.clamp(bike.position.z,-235,235);
+   wheelie=keys.wheelie&&speed>2;bike.rotation.x=THREE.MathUtils.lerp(bike.rotation.x,wheelie?-.22:0,dt*5);
+   wheels.forEach(w=>w.rotation.x-=speed*dt*1.7);
+   document.getElementById('speed').textContent=Math.round(speed*3.2)+' km/h';
+  }else{
+   let move=0,side=0;if(keys.gas)move=1;if(keys.brake)move=-1;if(keys.left)side=-1;if(keys.right)side=1;
+   person.position.z-=move*dt*8;person.position.x+=side*dt*8;
+  }
+  const target=riding?bike.position:person.position;
+  const yaw=riding?bike.rotation.y:0;
+  const desired=new THREE.Vector3(target.x-Math.sin(yaw)*7, target.y+4.2, target.z+Math.cos(yaw)*7);
+  camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(target.x,target.y+1.1,target.z);
+  renderer.render(scene,camera);
+ }
+ animate();
+ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+ notice.textContent='Atualização 0.2: explore a praça, teste a moto e use GARAGEM para trocar a pintura.';
+ setTimeout(()=>notice.style.display='none',5000);
+})();
+</script>
+</body></html>
