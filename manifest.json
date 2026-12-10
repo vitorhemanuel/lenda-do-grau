@@ -1,0 +1,12 @@
+{
+  "background_color": "#ffffff",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "LENDA DO GRAU",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "LENDA DO GRAU",
+  "start_url": "/",
+  "theme_color": "#ffffff",
+  "id": "https://vitorhemanuel.github.io/lenda-do-grau/"
+}
